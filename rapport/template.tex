@@ -1,0 +1,278 @@
+\documentclass[11pt,a4paper]{article}
+
+% ====================================================
+% INFORMATIONS DU DOCUMENT (à modifier)
+% ====================================================
+\newcommand{\cours}{ROB312 -- Navigation pour les systèmes autonomes}
+\newcommand{\titre}{TP : Localisation d'un robot mobile par filtre de Kalman étendu}
+\newcommand{\auteurs}{ELIAS XAVIER JUNIOR, Edilberto}           % plusieurs auteurs : NOM, Prénom \\ NOM, Prénom
+\newcommand{\intervenant}{David FILLIAT}
+\newcommand{\datedoc}{Décembre 2026}
+\newcommand{\annee}{2026}
+
+% ----------------------------------------------------
+% PACKAGES (template ENSTA)
+% ----------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{physics}
+\usepackage{titlesec}
+\usepackage[strict]{changepage}
+\usepackage{framed}
+\usepackage{comment}
+\usepackage{listings}
+\lstset{language=Python, basicstyle=\ttfamily\scriptsize, keywordstyle=\color{enstaBleuFonce}\bfseries,
+  commentstyle=\color{black!55}\itshape, stringstyle=\color{enstaBleuClair}, numbers=left,
+  numberstyle=\tiny\color{black!50}, numbersep=6pt, frame=single, rulecolor=\color{black!25},
+  breaklines=true, postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space}, showstringspaces=false,
+  columns=fullflexible, keepspaces=true, tabsize=4,
+  literate={à}{{\`a}}1 {è}{{\`e}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {î}{{\^i}}1 {«}{{\guillemotleft}}1
+    {»}{{\guillemotright}}1 {°}{{\textdegree}}1 {±}{{$\pm$}}1 {·}{{$\cdot$}}1 {θ}{{$\theta$}}1
+    {σ}{{$\sigma$}}1 {–}{{--}}1 {−}{{$-$}}1 {≥}{{$\geq$}}1}
+
+% ----------------------------------------------------
+% MISE EN PAGE
+% ----------------------------------------------------
+\geometry{margin=2.5cm, headheight=50pt}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=gray}
+
+% ----------------------------------------------------
+% COULEURS ENSTA
+% ----------------------------------------------------
+\definecolor{enstaBleuFonce}{HTML}{003366}
+\definecolor{enstaBleuClair}{HTML}{0073CF}
+\definecolor{formalshade}{rgb}{0.95,0.95,1}
+
+% ----------------------------------------------------
+% STYLE DES SECTIONS
+% ----------------------------------------------------
+\titleformat{\section}[block]
+  {\normalfont\Large\bfseries\color{enstaBleuFonce}}
+  {\thesection}{1em}{}
+  [\vspace{0.3em}\titlerule\color{enstaBleuFonce}\vspace{0.3em}]
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{enstaBleuClair}}
+  {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{black!70}}
+  {\thesubsubsection}{1em}{}
+
+% ----------------------------------------------------
+% EN-TÊTES ET PIEDS DE PAGE
+% ----------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[height=1.2cm]{imgs/logo_ensta_2025.jpg}}
+\fancyhead[R]{\nouppercase{\leftmark}}
+\fancyfoot[C]{\cours{} - \annee}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ----------------------------------------------------
+% ENCADRÉ BLEU (environnement formal)
+% ----------------------------------------------------
+\newenvironment{formal}{%
+\def\FrameCommand{%
+  \hspace{1pt}%
+  {\color{enstaBleuFonce}\vrule width 2pt}%
+  {\color{formalshade}\vrule width 4pt}%
+  \colorbox{formalshade}%
+}%
+\MakeFramed{\advance\hsize-\width\FrameRestore}%
+\noindent\hspace{-4.55pt}%
+\begin{adjustwidth}{}{7pt}%
+\vspace{4pt}%
+}{%
+\vspace{4pt}\end{adjustwidth}\endMakeFramed%
+}
+
+% Macros du rapport
+\newcommand{\Qest}{Q_{\mathrm{Est}}}
+\newcommand{\Rest}{R_{\mathrm{Est}}}
+\newcommand{\Qtrue}{Q_{\mathrm{True}}}
+\newcommand{\Rtrue}{R_{\mathrm{True}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\emergencystretch=1.5em
+
+\begin{document}
+
+% ====================================================
+% PAGE DE COUVERTURE (hors limite de pages)
+% ====================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    \includegraphics[width=0.45\textwidth]{imgs/Lgopg1ENSTA.png}\par
+    \vspace{0.1cm}
+    {\Large \cours \par}
+    \vspace{0.2cm}
+    \noindent\rule{\linewidth}{1pt}
+    \vspace{0.4cm}
+    {\Huge \bfseries \titre \par}
+    \vspace{0.6cm}
+    \noindent\rule{\linewidth}{1pt}
+    \vspace{1.5cm}
+    {\Large \auteurs \par}
+    \vspace{0.5cm}
+    {\Large \textbf{Intervenant : \intervenant} \par}
+    \vfill
+    {\large École Nationale Supérieure de Techniques Avancées \par}
+    {\large Palaiseau, France \par}
+    {\large \datedoc \par}
+    \vspace{1cm}
+\end{titlepage}
+
+\section{Modèle, implémentation et référence (Q1, Q2)}
+
+Le robot se déplace dans un plan. Son état est $\mathbf{x}=(x,y,\theta)^\top$. L'odométrie donne ses vitesses $\tilde{\mathbf{u}}=(v_x,v_y,\omega)^\top$, avec un bruit de covariance $Q$. À chaque mesure, le robot voit un amer de position connue $(x_P,y_P)$, choisi au hasard. Il mesure la distance $r$ et la direction $\varphi$ de cet amer, avec un bruit de covariance $R$. Avec $\delta_x=x_P-x$ et $\delta_y=y_P-y$, les modèles et leurs jacobiennes sont :
+\begin{equation*}
+f(\mathbf{x},\tilde{\mathbf{u}})=\begin{pmatrix} x+(v_x\cos\theta-v_y\sin\theta)\Delta t\\ y+(v_x\sin\theta+v_y\cos\theta)\Delta t\\ \theta+\omega\Delta t\end{pmatrix},\qquad
+h(\mathbf{x})=\begin{pmatrix} \sqrt{\delta_x^2+\delta_y^2}\\ \mathrm{atan2}(\delta_y,\delta_x)-\theta\end{pmatrix},
+\end{equation*}
+{\small
+\begin{equation*}
+F=\begin{pmatrix}1&0&-(v_x\sin\theta+v_y\cos\theta)\Delta t\\0&1&(v_x\cos\theta-v_y\sin\theta)\Delta t\\0&0&1\end{pmatrix},\;
+G=\begin{pmatrix}\cos\theta\,\Delta t&-\sin\theta\,\Delta t&0\\ \sin\theta\,\Delta t&\cos\theta\,\Delta t&0\\0&0&\Delta t\end{pmatrix},\;
+H=\begin{pmatrix}-\frac{\delta_x}{r}&-\frac{\delta_y}{r}&0\\[2pt] \frac{\delta_y}{r^2}&-\frac{\delta_x}{r^2}&-1\end{pmatrix}.
+\end{equation*}
+}
+Le filtre fait d'abord une prédiction avec l'odométrie, puis une correction avec la mesure :
+\begin{equation*}
+\hat{\mathbf{x}}^-=f(\hat{\mathbf{x}},\tilde{\mathbf{u}}),\quad P^-=FPF^\top+G\,\Qest\,G^\top,
+\end{equation*}
+\begin{equation*}
+K=P^-H^\top\big(HP^-H^\top+\Rest\big)^{-1},\quad \hat{\mathbf{x}}=\hat{\mathbf{x}}^-+K\big(\mathbf{y}-h(\hat{\mathbf{x}}^-)\big),\quad P=(I-KH)P^-.
+\end{equation*}
+
+\begin{sloppypar}
+\textbf{Code (Q1).} La classe \code{Simulation} crée la vraie trajectoire, l'odométrie bruitée (bruit $\Qtrue$) et les mesures (bruit $\Rtrue$). Le filtre voit seulement l'odométrie, les mesures et la carte. Il a ses propres covariances $\Qest$ et $\Rest$, donc on peut tester un filtre mal réglé. Le code complet est en annexe~\ref{annexe:code}. Réglage de référence : $T_f=6000$~s, $\Delta t=1$~s, une mesure par seconde, 30 amers, $\Qtrue=\mathrm{diag}(0{,}01\ \mathrm{m/s};\,0{,}01\ \mathrm{m/s};\,1^\circ/\mathrm{s})^2$, $\Rtrue=\mathrm{diag}(3\ \mathrm{m};\,3^\circ)^2$, $\Qest=\Qtrue$ et $\Rest=\Rtrue$.
+\end{sloppypar}
+
+\textbf{Implémentation (Q2).} J'ai complété le modèle de mouvement, $F$, $G$ et les équations du filtre. J'ai vérifié $F$, $G$ et $H$ avec des différences finies (écart inférieur à $10^{-6}$). Ce test a trouvé une erreur de signe dans la fonction fournie \code{get\_obs\_jac}, que j'ai corrigée. J'ai aussi corrigé \code{randint(0, N-1)}, qui ne choisissait jamais le dernier amer.
+
+\textbf{Méthode.} Pour chaque réglage, je mesure la RMSE et le pourcentage du temps où l'erreur reste dans $\pm3\sigma$. Pour un filtre cohérent, ce pourcentage est proche de 99,7~\%. Chaque réglage est simulé 5 fois, et les tableaux donnent la moyenne.
+
+\textbf{Référence.} La RMSE vaut %%REF_POS%%~m en position et %%REF_TH%%$^\circ$ en cap. L'erreur reste dans $\pm3\sigma$ pendant %%REF_IN%% du temps, donc le filtre est cohérent (Fig.~\ref{fig:ref}). Sans correction, l'odométrie finit à %%ODOM%%~m de la vraie position.
+
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/fig_reference.pdf}
+\caption{Référence. À gauche : trajectoires et ellipse finale à $3\sigma$. À droite : erreur (bleu) et $\pm3\sigma$ (rouge).}
+\label{fig:ref}
+\end{figure}
+
+\section{Fréquence des mesures (Q3)}
+
+\begin{table}[!htb]
+\centering
+%%TAB_Q3%%
+\caption{Influence de la période des mesures.}
+\label{tab:q3}
+\end{table}
+
+Entre deux mesures, le filtre fait seulement la prédiction, donc $P$ augmente. À chaque mesure, $P$ diminue. C'est pourquoi les courbes ont une forme en dents de scie (Fig.~\ref{fig:dt}). Plus les mesures sont rares, plus l'erreur est grande (Tab.~\ref{tab:q3}). Le cap est le plus touché : après 100~s sans mesure, $\sigma_\theta$ atteint environ $10^\circ$. Le filtre reste cohérent, car $P$ augmente autant que l'erreur réelle.
+
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/fig_dtmeas.pdf}
+\caption{Erreur de cap (bleu) et $\pm3\sigma$ (rouge) pour trois périodes de mesure.}
+\label{fig:dt}
+\end{figure}
+
+\section{Réglage de $\Qest$ et $\Rest$ (Q4, Q5)}
+
+\begin{table}[!htb]
+\centering\small\setlength{\tabcolsep}{4pt}
+%%TAB_QR%%
+\caption{Influence de $\Qest=c\,\Qtrue$ (Q4) et de $\Rest=c\,\Rtrue$ (Q5). « \% $\pm3\sigma$ » : temps passé dans $\pm3\sigma$ (pire composante).}
+\label{tab:qr}
+\end{table}
+
+\textbf{$\Qest$ (Q4).} Si $\Qest$ est trop petit, le filtre croit que l'odométrie est presque parfaite. Il donne trop peu de poids aux mesures, et $P$ est trop petite. L'erreur sort alors souvent de $\pm3\sigma$ : le filtre est incohérent. Si $\Qest$ est trop grand, le filtre suit trop les mesures et leur bruit (RMSE de %%Q100%%~m avec $100\,\Qtrue$).
+
+\textbf{$\Rest$ (Q5).} L'effet est inverse. Si $\Rest$ est trop petit, le filtre suit le bruit de chaque mesure et devient incohérent. Si $\Rest$ est trop grand, l'estimée est plus lisse, mais l'erreur de cap augmente (%%R100TH%%$^\circ$).
+
+\textbf{Le rapport $\Qest/\Rest$.} $\Qest=0{,}01\,\Qtrue$ et $\Rest=100\,\Rtrue$ donnent la même erreur (Fig.~\ref{fig:qr}). En effet, si on multiplie $\Qest$ et $\Rest$ par le même facteur, le gain $K$ ne change pas, mais $P$ est multipliée par ce facteur. Je l'ai vérifié avec un facteur 10.
+
+\begin{formal}
+La précision dépend du rapport $\Qest/\Rest$. La cohérence dépend de leur niveau. Le meilleur réglage est $\Qest=\Qtrue$ et $\Rest=\Rtrue$.
+\end{formal}
+
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/fig_QR.pdf}
+\caption{Erreur de cap et $\pm3\sigma$ pour les réglages extrêmes. Les courbes bleues de même rapport $\Qest/\Rest$ sont identiques.}
+\label{fig:qr}
+\end{figure}
+
+\section{Trou de mesures (Q6)}
+
+J'ai coupé les mesures entre 2500 et 3500~s. Pendant ce trou, le filtre fait seulement la prédiction, et l'incertitude augmente (Fig.~\ref{fig:trou}). Après 1000~s, $\sigma_\theta$ atteint environ $32^\circ$. L'incertitude de position augmente encore plus, car l'erreur de cap s'accumule pendant le déplacement. L'erreur réelle reste dans l'enveloppe $\pm3\sigma$. Quand les mesures reviennent, le filtre retrouve sa précision en quelques pas.
+
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/fig_trou.pdf}
+\caption{Erreur et $\pm3\sigma$ autour du trou de mesures (zone grise).}
+\label{fig:trou}
+\end{figure}
+
+\section{Nombre d'amers (Q7)}
+
+Pour comparer les essais, je prends les $n$ premiers amers d'une même carte.
+
+\begin{table}[!htb]
+\centering
+%%TAB_N%%
+\caption{RMSE de position et de cap selon le nombre d'amers et le type de mesure.}
+\label{tab:n}
+\end{table}
+
+Avec un seul amer, la RMSE est de %%N1%%~m. En effet, si le robot tourne autour de l'amer, la distance et la direction mesurées ne changent pas. Seule l'odométrie limite cette erreur. Avec deux amers, ce problème disparaît (%%N2%%~m). Au-delà de 5 amers, la RMSE ne baisse presque plus, car le robot reçoit toujours une seule mesure par seconde.
+
+Pour le réglage de $\Qest$ et $\Rest$, les conclusions de Q4 et Q5 restent vraies. Seule exception : avec un seul amer, $\Qest=10\,\Qtrue$ réduit la RMSE à %%G1_101%%~m. Je n'ai pas vérifié pourquoi.
+
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/fig_amers.pdf}
+\caption{À gauche : RMSE de position selon le nombre d'amers. Au milieu et à droite : un seul amer (étoile), avec une erreur initiale, et ellipse finale à $3\sigma$.}
+\label{fig:amers}
+\end{figure}
+
+\section{Distance seule et direction seule (Q8, Q9)}
+
+Ici, le robot utilise une seule des deux mesures. Je garde donc une seule ligne de $\nu$, de $H$ et de $\Rest$.
+
+\textbf{Distance seule (Q8).} La distance ne dépend pas du cap, donc le cap est mal estimé (Tab.~\ref{tab:n}). Avec un amer, le robot sait seulement qu'il est sur un cercle autour de l'amer (Fig.~\ref{fig:amers}, milieu). Avec plusieurs amers, il fait une trilatération (%%R30%%~m avec 30 amers).
+
+\textbf{Direction seule (Q9).} La direction dépend du cap, donc le cap reste bien estimé. Mais la distance à l'amer n'est plus mesurée. Avec un seul amer, une erreur le long de la ligne de visée n'est jamais corrigée (Fig.~\ref{fig:amers}, droite). Avec plusieurs amers, le robot fait une triangulation (%%B30%%~m avec 30 amers). C'est mieux qu'avec la distance seule, car le cap est aussi bien estimé.
+
+
+\section{Conclusion}
+
+Avec les bonnes covariances, le filtre est précis et cohérent. Des mesures plus rares ou un trou de mesures font augmenter l'incertitude, mais le filtre reste cohérent. Avec un seul amer, ou avec une seule des deux mesures, une partie de l'état est mal observée.
+
+\clearpage
+\appendix
+\section{Code}
+\label{annexe:code}
+
+\subsection{\code{EKFLocalization.py} : simulation et filtre}
+\lstinputlisting{code/EKFLocalization.py}
+
+\subsection{\code{experiences.py} : expériences des questions 3 à 9}
+\lstinputlisting{code/experiences.py}
+
+\end{document}
